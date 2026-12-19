@@ -5,6 +5,7 @@ tags: [Obsidian, AI工作流, 知识管理, Markdown]
 status: done
 source: 头条视频《Obsidian在AI时代为什么突然爆火》（硬件技术研究所）+ 实操补全
 created: 2026-12-19
+updated: 2026-12-19
 ---
 
 # Obsidian × AI 本地知识底座实操手册
@@ -134,6 +135,49 @@ created: 2026-12-19
 2. **目录隔离**：密码、机密资料单独放隔离目录，不授予 AI 读取权限
 3. **写入风险**：开放 AI 写入权限后有误改文件的风险 → 用 Git 版本控制或定期备份兜底，改坏可回滚
 
+## 第九步：Agent 用户实用方法（Cursor / Claude Code / opencode）
+
+三个工具都能直接读写本地文件，**vault 本身就是接口，不需要装插件**。关键是把"协作约定"写一次，让三个工具都遵守（第五步路线 B 的深化）。
+
+### 一份 AGENTS.md 通吃
+
+在 vault 根目录写 `AGENTS.md`，三个工具都读得到：
+
+| 工具 | 规则入口 | 说明 |
+|------|-----------|------|
+| Cursor | 项目根 `AGENTS.md`，支持子目录嵌套 | 需要按路径生效的规则用 `.cursor/rules/*.mdc`（globs/description/alwaysApply）；`.cursorrules` 已废弃别用 |
+| Claude Code | `CLAUDE.md`（项目根；全局在 `~/.claude/CLAUDE.md`） | CLAUDE.md 里写一行 `@AGENTS.md` 引用同一份规则；自定义斜杠命令放 `.claude/commands/` |
+| opencode | 原生 `AGENTS.md`：全局 `~/.config/opencode/AGENTS.md` + 项目内按目录层级合并 | `opencode.json` 的 `instructions` 数组可挂额外文档；"未确认不许 push"这类硬限制用 `permissions` 配成工具级规则，文字约定靠不住 |
+
+AGENTS.md 里写什么（控制在 20 行内）：
+
+- 目录职责：哪些是只读素材区（30-Resources）、哪些是 AI 可写区
+- frontmatter 必备字段与格式
+- 写入纪律：**先搜索再写（查重）**；优先追加到已有文件而非新建；写入必带 source
+- 引用要求：结论必须注明出处文件
+
+### 规则保持瘦身
+
+AGENTS.md 只放"无法代码化的判断原则"，能脚本校验的交给脚本（如 verify.py 校验 frontmatter 完整性、断链、计数一致），AI 跑脚本出报告、人只看报告。详见库内《土豆姐AGENTS-md瘦身方法论》。
+
+### 工作区与扩展
+
+- 直接用 AI 工具打开 vault 文件夹作为工作区（最简）；或作为项目子目录，在 AGENTS.md 指明相对路径
+- 要接自建 RAG 平台，给三个工具各配一个 MCP server，共用同一检索出口
+
+## 第十步：AI 生成知识的维护与更新
+
+核心矛盾：**生成成本趋近于零，错误和过期的堆积速度也趋近于零**。六条原则：
+
+1. **仓库是文件，不是会话**——会话上下文会消失，任何值得留的知识必须落盘成文件。AI 对话是生产线，知识库才是仓库
+2. **Git 是兜底和审计**——AI 每次写入一个独立 commit（`auto:` 前缀区分人工修改），出事 `git diff` 审查、`git revert` 回滚；永远不允许 AI 无备份覆盖
+3. **frontmatter 就是维护接口**——`source` 溯源、`created/updated` 时间轴、`status: draft/verified/archived` 生命周期；AI 按字段过滤批处理，人按 status 审查
+4. **AI 写、人审**——定固定节奏（如每周 15 分钟看本周 `auto:` commit），标 verified 或当场修正；不求全对，求"可溯源、可回滚"
+5. **查重与冲突规则写进 AGENTS.md**——写前必搜索；优先 patch 追加而非新建；新旧结论冲突时保留新的、在文件里注明旧结论，不静默删除
+6. **月度清扫**——让 AI 跑巡检任务：列出 N 个月未更新、status 仍是 draft、或与新素材矛盾的条目，给出更新或归档建议；归档进 archive/ 不删除（git 历史永远在）
+
+信任分层：AI 可自由写收集区（00-Inbox），**晋升到精加工区（20-Areas）需人工确认**——对应"素材与产出分离"。
+
 ## 5 分钟实操验证（视频布置的作业）
 
 1. 新建一个 vault
@@ -153,3 +197,7 @@ created: 2026-12-19
 - [ ] 至少跑通一次"素材 → AI 提炼 → 概念卡片"流水线
 - [ ] Git 或网盘同步已配置，机密目录已隔离
 - [ ] 完成 5 分钟实操验证（3 份文档找冲突）
+- [ ] vault 根有 AGENTS.md，Cursor/opencode 直接读取，Claude Code 用 `@AGENTS.md` 引用同一份
+- [ ] AI 写入走独立 git commit（`auto:` 前缀），可回滚
+- [ ] 每周审一次 `auto:` commit，status 从 draft 标到 verified
+- [ ] 月度清扫任务已配置（过期/draft/冲突条目清单）
